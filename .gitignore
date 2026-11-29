@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+config.ini
+cookies.txt
+cache.json
+work_records.json
+*.log
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+*.egg-info/

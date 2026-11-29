@@ -1,0 +1,49 @@
+[project]
+name = "chaoxing-ng"
+version = "0.1.0"
+description = "A clean, observable Chaoxing homework automation CLI with real completion checks."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "cmd0616" }]
+dependencies = [
+    "beautifulsoup4>=4.12",
+    "fonttools>=4.50",
+    "httpx>=0.27",
+    "lxml>=5.2",
+    "openai>=1.109.1,<2",
+    "pyaes>=1.6",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+captcha = ["ddddocr>=1.5"]
+
+[project.scripts]
+chaoxing-ng = "chaoxing_ng.cli:app"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chaoxing_ng"]
+
+[dependency-groups]
+dev = ["mypy>=1.10", "pytest>=8.0", "ruff>=0.6"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = false

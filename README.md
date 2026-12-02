@@ -51,7 +51,7 @@ uv run mypy src/chaoxing_ng
 uv run chaoxing-ng init
 ```
 
-生成的 `config.ini` 包含 `[common]`、`[tiku]`、`[notification]` 三段。常用项：
+生成的 `config.ini` 包含 `[common]`、`[tiku]`、`[notification]` 三段。`chaoxing-ng init` 使用的模板与仓库内 `config_template.ini` 保持一致。常用项：
 
 ```ini
 [common]
@@ -75,12 +75,17 @@ target_count = 100
 provider = AI
 submit = true
 cover_rate = 0.8
+random_fallback = false
 delay = 0
 cache_file = cache.json
+work_record_cache_file = work_records.json
 endpoint = https://api.deepseek.com/v1
 model = deepseek-v4-flash
 key =
 ```
+
+- `random_fallback` 默认 `false`：题库没有返回答案时，程序会保留缺题并拒绝提交，不会伪造完成。显式设为 `true` 才会对单选、多选、判断题从选项中补答，填空题不会猜；这是一项明确 opt-in 的高级选项，不建议作为默认使用。若不想随机补答，可以把 `TikuManual` 放在 `provider` 链末尾，改为人工补缺题。
+- `work_record_cache_file` 默认 `work_records.json`：用于缓存作业记录 ID，在平台返回 403 或提交记录暂时不完整时复查真实提交状态。该文件已加入 `.gitignore`，不要提交或公开。
 
 cookie 文件格式：
 

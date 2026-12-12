@@ -1,6 +1,12 @@
 # chaoxing-ng
 
-从头重写的超星学习通自动化工具集。当前稳定入口是 CLI，后续规划 GUI/多端能力；目标是在保留已修复 bug 的前提下，功能向原版 `Samueli924/chaoxing` 对齐，同时用更清晰的模块边界、类型标注、静态检查和测试来维护。
+从头重写的超星学习通自动化工具集。三个客户端共用同一仓库：
+
+- **CLI**（根目录，`chaoxing-ng` 命令）
+- **Windows 桌面 GUI**（`src/chaoxing_ng/gui/`，`chaoxing-ng-gui` 命令）
+- **Android 移动端**（[`mobile/`](mobile/README.md)，零后端，Dart 直连超星 API）
+
+目标是在保留已修复 bug 的前提下，功能向原版 `Samueli924/chaoxing` 对齐，同时用更清晰的模块边界、类型标注、静态检查和测试来维护。
 
 ## 与原版的关系
 

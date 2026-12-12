@@ -12,3 +12,17 @@ work_records.json
 dist/
 build/
 *.egg-info/
+
+# ---- Flutter 移动端（mobile/）----
+# 构建产物与 Dart 工具链缓存（build/ 已被上面的规则覆盖）
+mobile/app/.dart_tool/
+mobile/app/.flutter-plugins-dependencies
+mobile/app/.idea/
+mobile/app/*.iml
+mobile/app/android/.gradle/
+# local.properties 含本机 SDK/Flutter 绝对路径，不入仓库
+mobile/app/android/local.properties
+mobile/screenshots/
+
+# 注意：mobile/app/android/gradle/wrapper/gradle-wrapper.jar 是构建必需的二进制，
+# 不要用 *.jar 之类规则误伤。

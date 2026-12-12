@@ -1,0 +1,27 @@
+name: chaoxing_ng_mobile
+description: "chaoxing-ng 学习通移动端（Android）"
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  html: ^0.15.0
+  crypto: ^3.0.3
+  encrypt: ^5.0.3
+  provider: ^6.1.1
+  shared_preferences: ^2.2.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/font_map_table.json

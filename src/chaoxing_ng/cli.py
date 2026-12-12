@@ -10,9 +10,7 @@ from .auth import ensure_login
 from .captcha import build_captcha_handler
 from .client import ChaoxingClient
 from .config import Config, load_config, write_config_template
-from .learning import increase_learning_count
-from .notification import build_notification
-from .runner import Runner, format_summary
+from .engine import execute
 from .tiku import build_provider
 
 app = typer.Typer(help="Clean Chaoxing homework automation CLI")
@@ -39,14 +37,6 @@ def _client(config: Config) -> ChaoxingClient:
     return client
 
 
-def _filtered_courses(client: ChaoxingClient, course_ids: list[str]):
-    courses = client.list_courses()
-    if course_ids:
-        wanted = set(course_ids)
-        courses = [course for course in courses if course.course_id in wanted]
-    return courses
-
-
 def _execute(
     config_path: Path,
     course_ids: list[str] | None = None,
@@ -55,33 +45,16 @@ def _execute(
 ) -> tuple[bool, str]:
     cfg = load_config(config_path)
     _setup_logging(cfg.log_level)
-    provider = build_provider(cfg)
-    if cfg.check_llm_connection and provider is not None and not provider.check():
-        typer.echo("警告: 题库连接检查失败，仍将尝试运行")
-
-    with _client(cfg) as client:
-        submit = cfg.submit and not no_submit
-        runner = Runner(
-            client,
-            provider=provider,
-            submit=submit,
-            not_open_action=cfg.not_open_action,
-            config=cfg,
-            speed=cfg.speed,
-            query_delay=cfg.query_delay,
-        )
-        outcomes = runner.run(course_ids or cfg.course_ids, chapter_ids)
-        summary = format_summary(outcomes)
-
-        if cfg.add_learning_count:
-            for course in _filtered_courses(client, course_ids or cfg.course_ids):
-                count = increase_learning_count(client, course, cfg.target_count)
-                typer.echo(f"{course.title}: 学习次数增加 {count} 次")
-                build_notification(cfg).send(f"chaoxing-ng: {course.title} 学习次数增加完成")
-
-    build_notification(cfg).send(f"chaoxing-ng:\n{summary}")
-    typer.echo(summary)
-    return all(item.status == "success" for item in outcomes), summary
+    result = execute(
+        cfg,
+        course_ids=course_ids,
+        chapter_ids=chapter_ids,
+        no_submit=no_submit,
+    )
+    for title, count in result.learning_counts:
+        typer.echo(f"{title}: 学习次数增加 {count} 次")
+    typer.echo(result.summary)
+    return result.ok, result.summary
 
 
 @app.command()

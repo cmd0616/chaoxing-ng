@@ -41,8 +41,15 @@ def ocr_init() -> Any | None:
 
 
 class CxCaptcha:
-    def __init__(self, cookie_string: str, ocr: Any = None, http_client: httpx.Client | None = None):
+    def __init__(
+        self,
+        cookie_string: str,
+        ocr: Any = None,
+        http_client: httpx.Client | None = None,
+        manual_input: Callable[[bytes], str] | None = None,
+    ):
         self.ocr = ocr if ocr is not None else ocr_init()
+        self.manual_input = manual_input
         self._owns_http = http_client is None
         self.http = http_client or httpx.Client(
             headers={"User-Agent": USER_AGENT, "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"},
@@ -53,14 +60,20 @@ class CxCaptcha:
         )
 
     def try_pass(self) -> bool:
-        if self.ocr is None:
+        if self.ocr is None and self.manual_input is None:
             return False
         for _ in range(3):
             try:
                 image = self.http.get(GET_URL, params={"t": random.randint(0, 2**31 - 1)})
                 if image.status_code != 200 or "image" not in image.headers.get("Content-Type", ""):
                     continue
-                token = str(self.ocr.classification(image.content)).strip()
+                token = ""
+                if self.ocr is not None:
+                    token = str(self.ocr.classification(image.content)).strip()
+                if not token and self.manual_input is not None:
+                    token = self.manual_input(image.content)
+                if not token:
+                    continue
                 submitted = self.http.get(SUBMIT_URL, params={"ucode": token, "app": 0})
                 if submitted.status_code in (302, 303):
                     return True
@@ -73,11 +86,15 @@ class CxCaptcha:
             self.http.close()
 
 
-def build_captcha_handler(config: Config, cookie_string: str) -> Callable[[], bool] | None:
+def build_captcha_handler(
+    config: Config,
+    cookie_string: str,
+    manual_input: Callable[[bytes], str] | None = None,
+) -> Callable[[], bool] | None:
     if not config.captcha_enabled:
         return None
-    solver = CxCaptcha(cookie_string)
-    if solver.ocr is None:
+    solver = CxCaptcha(cookie_string, manual_input=manual_input)
+    if solver.ocr is None and manual_input is None:
         solver.close()
         return None
     return solver.try_pass

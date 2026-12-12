@@ -3,10 +3,11 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Iterable
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import TYPE_CHECKING
 
+from .interaction import CancelToken, ConsoleInteractor, Interactor
 from .models import Chapter, ChapterOutcome, Course
 
 if TYPE_CHECKING:
@@ -27,6 +28,8 @@ class Scheduler:
         retry_interval: float = 1.0,
         notopen_backoff: float = 5.0,
         notopen_action: str = "retry",
+        interactor: Interactor | None = None,
+        cancel: CancelToken | None = None,
     ):
         self.runner = runner
         self.jobs = max(1, jobs)
@@ -40,9 +43,17 @@ class Scheduler:
             "skip",
             "fail",
         } else "retry"
+        self.interactor = interactor or ConsoleInteractor()
+        self.cancel = cancel or CancelToken()
         self._ask_lock = threading.Lock()
 
-    def run(self, courses: Iterable[Course], chapter_ids: list[str] | None = None) -> list[ChapterOutcome]:
+    def run(
+        self,
+        courses: Iterable[Course],
+        chapter_ids: list[str] | None = None,
+        on_progress: Callable[[int, int], None] | None = None,
+    ) -> list[ChapterOutcome]:
+        self.cancel.check()
         wanted = set(chapter_ids or [])
         tasks = [
             (course, chapter)
@@ -54,12 +65,24 @@ class Scheduler:
             return []
         workers = min(self.jobs, len(tasks))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="cxng") as pool:
-            futures = [pool.submit(self._run_one, course, chapter) for course, chapter in tasks]
-            return [future.result() for future in futures]
+            future_to_index = {
+                pool.submit(self._run_one, course, chapter): index
+                for index, (course, chapter) in enumerate(tasks)
+            }
+            ordered: list[ChapterOutcome | None] = [None] * len(tasks)
+            finished = 0
+            for future in as_completed(future_to_index):
+                self.cancel.check()
+                ordered[future_to_index[future]] = future.result()
+                finished += 1
+                if on_progress is not None:
+                    on_progress(finished, len(tasks))
+            return [outcome for outcome in ordered if outcome is not None]
 
     def _run_one(self, course: Course, chapter: Chapter) -> ChapterOutcome:
         outcome = ChapterOutcome(course.title, chapter.title, "failed", "未执行")
         for attempt in range(1, self.max_tries + 1):
+            self.cancel.check()
             try:
                 outcome = self.runner.run_chapter(course, chapter)
             except Exception as exc:  # worker must never die with unfinished work
@@ -95,8 +118,5 @@ class Scheduler:
                     outcome.course,
                     outcome.chapter,
                 )
-                try:
-                    return "stop" if input().strip().lower() == "c" else "retry"
-                except (EOFError, KeyboardInterrupt):
-                    return "stop"
+                return "retry" if self.interactor.ask_not_open(outcome.course, outcome.chapter) else "stop"
         return "retry"

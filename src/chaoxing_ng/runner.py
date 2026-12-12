@@ -8,6 +8,7 @@ from typing import Any
 from .client import ChaoxingClient
 from .config import Config
 from .exceptions import ChaoxingNgError, IncompleteAnswers, WorkClosedError
+from .interaction import CancelToken, ConsoleInteractor, Interactor, NullReporter, ProgressReporter
 from .models import Chapter, ChapterOutcome, Course, JobInfo, Task, TaskOutcome
 from .scheduler import Scheduler
 from .tiku.answer_check import answer_to_field, random_answer
@@ -26,6 +27,9 @@ class Runner:
         config: Config | None = None,
         speed: float = 1.0,
         query_delay: float = 0.0,
+        reporter: ProgressReporter | None = None,
+        interactor: Interactor | None = None,
+        cancel: CancelToken | None = None,
     ):
         self.client = client
         self.config = config
@@ -37,12 +41,19 @@ class Runner:
         self.cover_rate = config.cover_rate if config else 0.8
         self.work_redo_enabled = config.work_redo_enabled if config else False
         self.work_max_retries = config.work_max_retries if config else 0
+        self.reporter = reporter or NullReporter()
+        self.interactor = interactor or ConsoleInteractor()
+        self.cancel = cancel or CancelToken()
+
+    def _on_progress(self, done: int, total: int) -> None:
+        self.reporter.progress(done, total, "处理章节")
 
     def run(
         self,
         course_ids: list[str] | None = None,
         chapter_ids: list[str] | None = None,
     ) -> list[ChapterOutcome]:
+        self.cancel.check()
         courses = self.client.list_courses()
         if course_ids:
             wanted = set(course_ids)
@@ -54,13 +65,16 @@ class Runner:
             retry_interval=self.config.retry_interval if self.config else 0.0,
             notopen_backoff=self.config.notopen_backoff if self.config else 0.0,
             notopen_action=self.not_open_action,
+            interactor=self.interactor,
+            cancel=self.cancel,
         )
-        outcomes = scheduler.run(courses, chapter_ids)
+        outcomes = scheduler.run(courses, chapter_ids, on_progress=self._on_progress)
         for outcome in outcomes:
             logger.info("[%s] %s / %s: %s", outcome.status, outcome.course, outcome.chapter, outcome.detail)
         return outcomes
 
     def run_chapter(self, course: Course, chapter: Chapter) -> ChapterOutcome:
+        self.cancel.check()
         try:
             tasks, job_info = self.client.get_tasks(course, chapter)
         except Exception as exc:
@@ -85,7 +99,10 @@ class Runner:
                 len(tasks),
             )
 
-        task_outcomes = [self.run_task(course, chapter, task, job_info) for task in tasks]
+        task_outcomes: list[TaskOutcome] = []
+        for task in tasks:
+            self.cancel.check()
+            task_outcomes.append(self.run_task(course, chapter, task, job_info))
         counts = Counter(item.status for item in task_outcomes)
         if counts["failed"]:
             status = "failed"
@@ -97,6 +114,7 @@ class Runner:
         return ChapterOutcome(course.title, chapter.title, status, detail, tuple(task_outcomes))
 
     def run_task(self, course: Course, chapter: Chapter, task: Task, job_info: JobInfo) -> TaskOutcome:
+        self.cancel.check()
         try:
             if task.type == "workid":
                 return self._run_work(course, chapter, task, job_info)
@@ -155,6 +173,7 @@ class Runner:
 
         total = len(paper.questions)
         for attempt in range(self.work_max_retries + 1 if self.work_redo_enabled else 1):
+            self.cancel.check()
             try:
                 raw_answers = self.provider.query_all(paper.questions, delay=self.query_delay)
             except Exception as exc:
@@ -204,6 +223,7 @@ class Runner:
             should_submit = self.submit and (
                 manual or rollback or coverage >= self.cover_rate * 100
             )
+            self.cancel.check()
             try:
                 message = self.client.submit_work(course, paper, answers, should_submit, sources=sources)
             except IncompleteAnswers as exc:

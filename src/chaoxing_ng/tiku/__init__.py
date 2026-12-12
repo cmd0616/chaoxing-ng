@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from ..config import Config
+from ..interaction import Interactor
 from .base import FallbackProvider, TikuProvider
 from .cache import AnswerCache
 from .providers import (
@@ -39,14 +40,23 @@ __all__ = [
 ]
 
 
-def build_provider(config: Config, cache: AnswerCache | None = None) -> TikuProvider | None:
+def build_provider(
+    config: Config,
+    cache: AnswerCache | None = None,
+    interactor: Interactor | None = None,
+) -> TikuProvider | None:
     if not config.providers:
         return None
     unknown = [name for name in config.providers if name not in PROVIDER_REGISTRY]
     if unknown:
         raise ValueError(f"未知题库 provider: {', '.join(unknown)}")
     cache = cache or AnswerCache(config.cache_file)
-    providers = [PROVIDER_REGISTRY[name](config, cache) for name in config.providers]
+    providers: list[TikuProvider] = []
+    for name in config.providers:
+        if name == "TikuManual":
+            providers.append(TikuManual(config, cache, interactor=interactor))
+        else:
+            providers.append(PROVIDER_REGISTRY[name](config, cache))
     available = [provider for provider in providers if not provider.disabled]
     if not available:
         return None

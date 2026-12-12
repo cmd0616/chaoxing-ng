@@ -10,6 +10,7 @@ import httpx
 from openai import OpenAI
 
 from ..config import Config
+from ..interaction import ConsoleInteractor, Interactor
 from ..models import Question
 from .base import TikuProvider
 
@@ -44,11 +45,7 @@ def parse_answer_content(content: str) -> str:
 
 
 def _option_text(question: Question) -> str:
-    return "\n".join(
-        re.sub(r"^[A-Za-z][\.、:：\)）]?\s*", "", line)
-        for line in question.options.splitlines()
-        if line.strip()
-    )
+    return "\n".join(question.option_lines)
 
 
 class TikuYanxi(TikuProvider):
@@ -366,28 +363,18 @@ class SiliconFlow(TikuProvider):
 class TikuManual(TikuProvider):
     name = "TikuManual"
 
-    def __init__(self, config: Config, cache: Any = None):
+    def __init__(self, config: Config, cache: Any = None, interactor: Interactor | None = None):
         super().__init__(config, cache)
         self.is_manual = True
         self.skip_answer_validation = True
         self.mode = config.manual_mode_default
         self.separator = config.manual_mode_separator
+        self.interactor = interactor or ConsoleInteractor()
 
     def _query(self, question: Question) -> str:
-        options = _option_text(question)
-        prompt = f"题目：{question.title}" + (f"\n选项：\n{options}" if options else "") + "\n答案："
-        try:
-            return input(prompt).strip()
-        except (EOFError, KeyboardInterrupt):
-            return ""
+        return self.interactor.ask_question(question)
 
     def query_all(self, questions: list[Question], delay: float = 0.0) -> list[str]:
         if self.mode != "batch" or not questions:
             return super().query_all(questions, delay)
-        prompt = "\n".join(f"{index + 1}. {question.title}" for index, question in enumerate(questions))
-        try:
-            raw = input(f"请按顺序输入答案，用 {self.separator!r} 分隔：\n{prompt}\n答案：")
-        except (EOFError, KeyboardInterrupt):
-            return ["" for _ in questions]
-        answers = [part.strip() for part in raw.split(self.separator) if part.strip()]
-        return answers[: len(questions)] + [""] * max(0, len(questions) - len(answers))
+        return self.interactor.ask_answers(questions, self.separator)

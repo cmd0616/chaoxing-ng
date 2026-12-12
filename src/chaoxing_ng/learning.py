@@ -4,6 +4,7 @@ import logging
 import time
 
 from .client import ChaoxingClient
+from .exceptions import CancelledError
 from .models import Course
 
 logger = logging.getLogger(__name__)
@@ -17,6 +18,9 @@ def increase_learning_count(client: ChaoxingClient, course: Course, target_count
     total = 0
     consecutive_failures = 0
     while total < target_count:
+        cancel = getattr(client, "cancel_token", None)
+        if cancel is not None and cancel.cancelled:
+            raise CancelledError("任务已取消")
         for chapter in chapters:
             if total >= target_count:
                 break

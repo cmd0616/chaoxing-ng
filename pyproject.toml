@@ -18,9 +18,11 @@ dependencies = [
 
 [project.optional-dependencies]
 captcha = ["ddddocr>=1.5"]
+gui = ["PySide6>=6.6"]
 
 [project.scripts]
 chaoxing-ng = "chaoxing_ng.cli:app"
+chaoxing-ng-gui = "chaoxing_ng.gui:main"
 
 [build-system]
 requires = ["hatchling>=1.25"]

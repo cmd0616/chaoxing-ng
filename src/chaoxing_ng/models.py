@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -76,6 +77,15 @@ class Question:
     type_code: str = ""
     answer: str = ""
     source: str = ""
+
+    @property
+    def option_lines(self) -> list[str]:
+        """Options with a leading choice letter stripped, blank lines removed."""
+        return [
+            re.sub(r"^[A-Za-z][\.、:：\)）]?\s*", "", line)
+            for line in self.options.splitlines()
+            if line.strip()
+        ]
 
     @property
     def answer_field(self) -> str:

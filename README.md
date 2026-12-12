@@ -112,6 +112,30 @@ uv run chaoxing-ng multi-run --parallel --config account-a.ini --config account-
 
 多账号时，每个配置必须使用独立的 `cookie_file` 和 `cache_file`。
 
+## 图形界面（GUI）
+
+GUI 与 CLI 共用同一套引擎层（`engine.py`），只是把输出改为实时日志面板、把人工输入改为弹窗。
+
+安装 GUI 依赖：
+
+```bash
+uv sync --extra gui
+```
+
+启动：
+
+```bash
+uv run --extra gui chaoxing-ng-gui
+```
+
+界面包含三个标签页：
+
+- **运行台**：勾选课程/章节、实时彩色日志、进度条、开始/停止；人工答题、未开放章节、验证码均以弹窗形式处理。
+- **配置**：默认只显示**登录方式**（粘贴 Cookie 或手机号+密码）和**AI API Key** 两项；填了 Key 会自动启用 AI 题库。课程 ID 无需填写，在运行台勾选即可。并发、倍速、题库切换等高级选项收在默认折叠的「高级设置」里，需要时再展开。支持新建空白配置、打开、保存、另存为。
+- **多账号**：添加多个账号配置，勾选后串行或并行运行（等价 CLI 的 `multi-run`）。
+
+GUI 可直接读取项目根目录下已有的 `config.ini`。运行中的任务会在安全检查点响应「停止」，不会中途留下未完成状态。
+
 ## 打包运行
 
 Docker：

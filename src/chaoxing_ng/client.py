@@ -14,7 +14,8 @@ import httpx
 from bs4 import BeautifulSoup
 
 from .config import Config
-from .exceptions import ChaoxingNgError, IncompleteAnswers, TaskUnsupported, WorkClosedError
+from .exceptions import CancelledError, ChaoxingNgError, IncompleteAnswers, TaskUnsupported, WorkClosedError
+from .interaction import CancelToken
 from .models import Chapter, Course, JobInfo, Task, WorkPaper, WorkResult
 from .parser import (
     parse_cards,
@@ -87,6 +88,7 @@ class ChaoxingClient:
     ):
         self.config = config
         self.captcha_handler = captcha_handler
+        self.cancel_token: CancelToken | None = None
         self._owns_http = http_client is None
         if http_client is None:
             cookies = parse_cookie_string(config.cookie_string)
@@ -705,6 +707,7 @@ class ChaoxingClient:
         max_iterations = min(7200, int((duration - play_time) / max(speed, 0.1)) + 240)
 
         for _ in range(max_iterations):
+            self._check_cancelled()
             if play_time - last_log_time >= wait_time or play_time >= duration:
                 passed, state = self._video_progress(
                     course, task, dtoken, duration, int(play_time), isdrag=3, dtype="Video"
@@ -861,6 +864,7 @@ class ChaoxingClient:
         duration = duration or 30 * 60
         minutes = max(1, (int(duration / max(speed, 0.1)) + 59) // 60)
         for index in range(minutes):
+            self._check_cancelled()
             success = self._finish_live_minute(course, task, job_info)
             if not success:
                 time.sleep(5)
@@ -887,6 +891,10 @@ class ChaoxingClient:
             headers=LIVE_HEADERS,
         )
         return response.text.strip() == "@success"
+
+    def _check_cancelled(self) -> None:
+        if self.cancel_token is not None and self.cancel_token.cancelled:
+            raise CancelledError("任务已取消")
 
     def _get(self, url: str, **kwargs: Any) -> httpx.Response:
         return self._request("GET", url, **kwargs)

@@ -14,6 +14,10 @@ class TaskUnsupported(ChaoxingNgError):
     """Task type is outside the MVP scope."""
 
 
+class CancelledError(ChaoxingNgError):
+    """The run was cancelled through a CancelToken."""
+
+
 class WorkClosedError(ChaoxingNgError):
     """The work endpoint reports that the quiz is no longer answerable."""
 
